@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>WorkBot Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { background-color: #0f172a; color: #e2e8f0; font-family: 'Inter', sans-serif; -webkit-tap-highlight-color: transparent; }
+        ::-webkit-scrollbar { width: 0px; background: transparent; }
+        .bottom-nav-item.active { color: #3b82f6; transform: translateY(-2px); }
+        .bottom-nav-item { transition: all 0.3s ease; }
+        .hidden { display: none !important; }
+        .spinner { border: 3px solid rgba(255,255,255,0.3); border-radius: 50%; border-top: 3px solid #3b82f6; width: 20px; height: 20px; animation: spin 1s linear infinite; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body class="h-screen w-screen overflow-hidden flex flex-col">
+
+    <!-- LOGIN SCREEN -->
+    <div id="login-screen" class="absolute inset-0 z-50 bg-slate-900 flex flex-col justify-center items-center p-6">
+        <div class="bg-slate-800 p-8 rounded-2xl shadow-2xl w-full max-w-sm border border-slate-700">
+            <div class="text-center mb-8">
+                <div class="w-16 h-16 bg-blue-600 rounded-full flex items-center justify-center mx-auto mb-4 text-2xl shadow-lg"><i class="fa-solid fa-robot text-white"></i></div>
+                <h1 class="text-3xl font-bold text-white">Work<span class="text-blue-500">Bot</span></h1>
+            </div>
+            <div class="space-y-4">
+                <input type="number" id="login-uid" placeholder="Telegram User ID" class="w-full bg-slate-700 border border-slate-600 rounded-lg p-3 text-white focus:outline-none focus:border-blue-500">
+                <input type="text" id="login-pass" placeholder="Web Password" class="w-full bg-slate-700 border border-slate-600 rounded-lg p-3 text-white focus:outline-none focus:border-blue-500">
+                <button onclick="authLogin()" id="btn-login" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-3.5 rounded-lg shadow-lg transition">লগইন করুন</button>
+            </div>
+            <p id="login-error" class="text-red-400 text-xs mt-4 text-center hidden"></p>
+            <p class="text-xs text-gray-400 mt-4 text-center">
+                পাসওয়ার্ড পেতে টেলিগ্রাম বটে /password কমান্ড দিন
+            </p>
+        </div>
+    </div>
+
+    <!-- APP SCREEN -->
+    <div id="app-screen" class="flex-1 flex flex-col hidden relative">
+        <!-- HEADER -->
+        <header class="bg-slate-800/90 backdrop-blur-md px-5 py-4 flex justify-between items-center shadow-lg border-b border-slate-700 z-10">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 bg-gradient-to-br from-blue-500 to-purple-600 rounded-full flex items-center justify-center text-lg font-bold shadow-md"><i class="fa-solid fa-user"></i></div>
+                <div>
+                    <h2 id="user-name" class="font-bold text-white text-sm">Loading...</h2>
+                    <p class="text-[10px] text-gray-400 font-mono">ID: <span id="user-id-disp">...</span></p>
+                </div>
+            </div>
+            <div class="text-right">
+                <p class="text-[10px] text-gray-400 uppercase">Balance</p>
+                <h3 class="text-xl font-bold text-emerald-400">৳<span id="user-balance">0.00</span></h3>
+            </div>
+        </header>
+
+        <!-- MAIN CONTENT -->
+        <main id="main-content" class="flex-1 overflow-y-auto p-4 pb-24 scroll-smooth">
+            
+            <!-- HOME VIEW -->
+            <div id="view-home" class="view-section animate-fade-in">
+                <!-- Working Hours Banner -->
+                <div class="bg-slate-800 border-l-4 border-yellow-500 p-4 rounded-r-xl mb-4 shadow-md flex items-center justify-between">
+                    <div>
+                        <p class="text-xs text-gray-400 uppercase font-bold">⏰ Working Hours</p>
+                        <p id="work-time-display" class="text-sm font-semibold text-white">Loading...</p>
+                    </div>
+                    <div id="work-status-badge" class="px-2 py-1 rounded text-xs font-bold bg-gray-700 text-gray-300">Checking...</div>
+                </div>
+
+                <div class="bg-gradient-to-r from-indigo-600 to-purple-600 p-5 rounded-2xl mb-6 shadow-lg relative overflow-hidden">
+                    <h3 class="font-bold text-lg mb-1 relative z-10">Refer & Earn</h3>
+                    <p class="text-xs text-indigo-100 mb-3 relative z-10">Invite friends & earn bonus!</p>
+                    <div class="flex bg-black/30 rounded-lg p-1.5 relative z-10">
+                        <input id="ref-link" readonly class="bg-transparent w-full text-xs text-white px-2 focus:outline-none font-mono" value="...">
+                        <button onclick="copyRef()" class="text-white px-2"><i class="fa-regular fa-copy"></i></button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-4 mb-6">
+                    <button onclick="navTo('view-tasks')" class="bg-slate-800 border border-slate-700 p-4 rounded-xl flex flex-col items-center hover:bg-slate-700 transition">
+                        <i class="fa-solid fa-list-check text-2xl text-blue-500 mb-2"></i><span class="font-semibold text-sm">Start Task</span>
+                    </button>
+                    <button onclick="navTo('view-withdraw')" class="bg-slate-800 border border-slate-700 p-4 rounded-xl flex flex-col items-center hover:bg-slate-700 transition">
+                        <i class="fa-solid fa-money-bill-transfer text-2xl text-emerald-500 mb-2"></i><span class="font-semibold text-sm">Withdraw</span>
+                    </button>
+                </div>
+
+                <!-- Admin Button (Hidden by default) -->
+                <button id="btn-admin-panel" onclick="navTo('view-admin')" class="hidden w-full bg-red-600/20 border border-red-500 text-red-400 p-3 rounded-xl mb-6 font-bold flex items-center justify-center gap-2 hover:bg-red-600/30">
+                    <i class="fa-solid fa-shield-halved"></i> Admin Panel
+                </button>
+
+                <h3 class="font-bold text-md text-slate-300 mb-3">Recent Activity</h3>
+                <div id="home-history-list" class="space-y-3"><div class="text-center text-xs text-gray-500">Loading...</div></div>
+            </div>
+
+            <!-- TASK SUBMISSION VIEW -->
+            <div id="view-tasks" class="view-section hidden animate-fade-in">
+                <h2 class="text-xl font-bold mb-4 flex items-center gap-2"><i class="fa-solid fa-pen-to-square text-blue-500"></i> Submit Task</h2>
+                <form id="task-form" onsubmit="submitTask(event)" class="space-y-4 bg-slate-800 p-5 rounded-xl border border-slate-700">
+                    <div>
+                        <label class="block text-xs text-gray-400 mb-1.5 uppercase font-bold">Select App (Count/Limit)</label>
+                        <select id="task-app-select" class="w-full bg-slate-900 border border-slate-600 rounded-lg p-3 text-sm text-white focus:border-blue-500 outline-none">
+                            <option value="">Loading Apps...</option>
+                        </select>
+                    </div>
+                    <div><label class="block text-xs text-gray-400 mb-1.5 uppercase font-bold">Review Name</label><input type="text" id="task-rname" required class="w-full bg-slate-900 border border-slate-600 rounded-lg p-3 text-sm text-white"></div>
+                    <div><label class="block text-xs text-gray-400 mb-1.5 uppercase font-bold">Email</label><input type="email" id="task-email" required class="w-full bg-slate-900 border border-slate-600 rounded-lg p-3 text-sm text-white"></div>
+                    <div><label class="block text-xs text-gray-400 mb-1.5 uppercase font-bold">Device</label><input type="text" id="task-device" required class="w-full bg-slate-900 border border-slate-600 rounded-lg p-3 text-sm text-white"></div>
+                    <div>
+                        <label class="block text-xs text-gray-400 mb-1.5 uppercase font-bold">Screenshot</label>
+                        <input type="file" id="task-file" accept="image/*" class="w-full bg-slate-900 text-sm text-gray-300 file:bg-blue-600 file:border-0 file:rounded-lg file:px-4 file:py-2" required>
+                    </div>
+                    <button type="submit" id="btn-submit-task" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3.5 rounded-lg mt-2">Submit Task</button>
+                </form>
+            </div>
+
+            <!-- WITHDRAW VIEW -->
+            <div id="view-withdraw" class="view-section hidden animate-fade-in">
+                <h2 class="text-xl font-bold mb-4 flex items-center gap-2"><i class="fa-solid fa-wallet text-emerald-500"></i> Withdraw</h2>
+                <div class="bg-slate-800 p-5 rounded-xl mb-6 border border-slate-700 text-center">
+                    <p class="text-xs text-gray-400 uppercase tracking-widest">Available Balance</p>
+                    <h3 class="text-3xl font-bold text-white">৳<span id="wd-avail-bal">0.00</span></h3>
+                </div>
+                <form id="wd-form" onsubmit="requestWithdraw(event)" class="space-y-4 bg-slate-800 p-5 rounded-xl border border-slate-700">
+                    <div>
+                        <label class="block text-xs text-gray-400 mb-1.5 uppercase font-bold">Method</label>
+                        <select id="wd-method" class="w-full bg-slate-900 border border-slate-600 rounded-lg p-3 text-white"><option value="Bkash">Bkash</option><option value="Nagad">Nagad</option></select>
+                    </div>
+                    <div><label class="block text-xs text-gray-400 mb-1.5 uppercase font-bold">Number</label><input type="number" id="wd-number" required class="w-full bg-slate-900 border border-slate-600 rounded-lg p-3 text-white"></div>
+                    <div><label class="block text-xs text-gray-400 mb-1.5 uppercase font-bold">Amount (Min: <span id="min-wd-txt">50</span>)</label><input type="number" id="wd-amount" required class="w-full bg-slate-900 border border-slate-600 rounded-lg p-3 text-white"></div>
+                    <button type="submit" id="btn-wd" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3.5 rounded-lg">Withdraw</button>
+                </form>
+            </div>
+
+            <!-- ADMIN PANEL VIEW -->
+            <div id="view-admin" class="view-section hidden animate-fade-in">
+                <h2 class="text-xl font-bold mb-4 text-red-400"><i class="fa-solid fa-lock"></i> Admin Dashboard</h2>
+                
+                <!-- Pending Tasks -->
+                <div class="bg-slate-800 rounded-xl border border-slate-700 p-4 mb-6">
+                    <h3 class="font-bold text-white mb-4 border-b border-slate-700 pb-2">Pending Tasks</h3>
+                    <div id="admin-task-list" class="space-y-4">
+                        <div class="text-center text-xs text-gray-500">No pending tasks.</div>
+                    </div>
+                </div>
+                
+                <!-- Pending Withdrawals -->
+                <div class="bg-slate-800 rounded-xl border border-slate-700 p-4 mb-6">
+                    <h3 class="font-bold text-white mb-4 border-b border-slate-700 pb-2">Pending Withdrawals</h3>
+                    <div id="admin-withdrawal-list" class="space-y-4">
+                        <div class="text-center text-xs text-gray-500">No pending withdrawals.</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PROFILE VIEW -->
+            <div id="view-profile" class="view-section hidden animate-fade-in">
+                <h2 class="text-xl font-bold mb-6">Profile</h2>
+                <div class="bg-slate-800 rounded-xl p-5 mb-5 border border-slate-700">
+                    <div class="space-y-3">
+                         <div class="flex justify-between border-b border-slate-700 pb-2"><span class="text-gray-400">Name</span><span id="p-name" class="font-bold">...</span></div>
+                         <div class="flex justify-between border-b border-slate-700 pb-2"><span class="text-gray-400">Joined</span><span id="p-join">...</span></div>
+                         <div class="flex justify-between border-b border-slate-700 pb-2"><span class="text-gray-400">Total Tasks</span><span id="p-total" class="font-bold">0</span></div>
+                         <div class="flex justify-between border-b border-slate-700 pb-2"><span class="text-gray-400">Balance</span><span id="p-balance" class="font-bold text-emerald-400">৳0.00</span></div>
+                         <div class="flex justify-between"><span class="text-gray-400">Web Password</span><span id="p-password" class="font-bold text-blue-400">••••••</span></div>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3 mb-4">
+                    <button onclick="showPassword()" class="bg-blue-600/20 text-blue-400 border border-blue-500/30 py-3 rounded-lg font-bold hover:bg-blue-600/30">Show Password</button>
+                    <button onclick="copyUserId()" class="bg-purple-600/20 text-purple-400 border border-purple-500/30 py-3 rounded-lg font-bold hover:bg-purple-600/30">Copy ID</button>
+                </div>
+                <button onclick="logout()" class="w-full bg-red-500/10 text-red-500 border border-red-500/30 py-3.5 rounded-lg font-bold hover:bg-red-500/20">Logout</button>
+            </div>
+        </main>
+
+        <!-- BOTTOM NAV -->
+        <nav class="bg-slate-800/90 backdrop-blur-lg border-t border-slate-700 h-16 flex justify-around items-center absolute bottom-0 w-full z-20">
+            <button onclick="navTo('view-home')" class="bottom-nav-item active flex flex-col items-center w-1/4"><i class="fa-solid fa-house mb-1"></i> <span class="text-[10px]">Home</span></button>
+            <button onclick="navTo('view-tasks')" class="bottom-nav-item text-gray-400 flex flex-col items-center w-1/4"><i class="fa-solid fa-list-check mb-1"></i> <span class="text-[10px]">Task</span></button>
+            <button onclick="navTo('view-withdraw')" class="bottom-nav-item text-gray-400 flex flex-col items-center w-1/4"><i class="fa-solid fa-wallet mb-1"></i> <span class="text-[10px]">Wallet</span></button>
+            <button onclick="navTo('view-profile')" class="bottom-nav-item text-gray-400 flex flex-col items-center w-1/4"><i class="fa-solid fa-user mb-1"></i> <span class="text-[10px]">Profile</span></button>
+        </nav>
+    </div>
+
+    <!-- JAVASCRIPT LOGIC -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-app.js";
+        import { getFirestore, doc, getDoc, collection, query, where, orderBy, limit, onSnapshot, addDoc, updateDoc, runTransaction, Timestamp, getDocs } 
+        from "https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore.js";
+
+        // CONFIGURATION
+        const firebaseConfig = {
+            apiKey: "AIzaSyBLgVkdHrlrJ1rIJh-4uM_EmgbdULaGhgQ",
+            authDomain: "review-work-d4080.firebaseapp.com",
+            projectId: "review-work-d4080",
+            storageBucket: "review-work-d4080.firebasestorage.app",
+            messagingSenderId: "921088406778",
+            appId: "1:921088406778:web:366c7113ba92cfbc848543"
+        };
+        const IMGBB_KEY = "965b7883e7bd6764b8b20cfd3f236614"; 
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        
+        let currentUser = null;
+        let configData = null;
+
+        function init() {
+            const uid = localStorage.getItem('tbot_uid');
+            const pass = localStorage.getItem('tbot_pass');
+            if(uid && pass) verifyLogin(uid, pass);
+            loadConfig();
+        }
+
+        async function verifyLogin(uid, pass) {
+            try {
+                const snap = await getDoc(doc(db, "users", uid));
+                if(snap.exists() && snap.data().web_password === pass) {
+                    showApp(uid);
+                } else {
+                    localStorage.removeItem('tbot_uid');
+                    localStorage.removeItem('tbot_pass');
+                }
+            } catch(e) { console.error(e); }
+        }
+
+        async function loadConfig() {
+            try {
+                const snap = await getDoc(doc(db, "settings", "main_config"));
+                if(snap.exists()) {
+                    configData = snap.data();
+                    if(document.getElementById('min-wd-txt')) document.getElementById('min-wd-txt').innerText = configData.min_withdraw || 50;
+                    displayWorkingHours();
+                    loadTaskCountsAndSetup();
+                }
+            } catch(e) { console.error(e); }
+        }
+
+        function displayWorkingHours() {
+            if(!configData) return;
+            const start = configData.work_start_time || "10:00";
+            const end = configData.work_end_time || "22:00";
+            
+            const tConvert = (time) => {
+                let [h, m] = time.split(':');
+                let ampm = h >= 12 ? 'PM' : 'AM';
+                h = h % 12; h = h ? h : 12; 
+                return h + ':' + m + ' ' + ampm;
+            };
+
+            document.getElementById('work-time-display').innerText = `${tConvert(start)} - ${tConvert(end)}`;
+
+            const now = new Date();
+            const bdTime = new Date(now.toLocaleString("en-US", {timeZone: "Asia/Dhaka"}));
+            const curH = bdTime.getHours();
+            const curM = bdTime.getMinutes();
+            
+            const [sH, sM] = start.split(':').map(Number);
+            const [eH, eM] = end.split(':').map(Number);
+            
+            const curMin = curH * 60 + curM;
+            const startMin = sH * 60 + sM;
+            const endMin = eH * 60 + eM;
+
+            const badge = document.getElementById('work-status-badge');
+            if(curMin >= startMin && curMin <= endMin) {
+                badge.innerText = "OPEN time";
+                badge.className = "px-2 py-1 rounded text-xs font-bold bg-green-500/20 text-green-400 border border-green-500/30";
+            } else {
+                badge.innerText = "CLOSED";
+                badge.className = "px-2 py-1 rounded text-xs font-bold bg-red-500/20 text-red-400 border border-red-500/30";
+            }
+        }
+
+        // --- AUTH ---
+        window.authLogin = async () => {
+            const uid = document.getElementById('login-uid').value.trim();
+            const pass = document.getElementById('login-pass').value.trim();
+            const btn = document.getElementById('btn-login');
+            
+            if(!uid || !pass) return showError("সব তথ্য দিন");
+            btn.innerHTML = `<div class="spinner border-white/30 border-t-white mx-auto"></div>`;
+            btn.disabled = true;
+            
+            try {
+                const snap = await getDoc(doc(db, "users", uid));
+                if(snap.exists()) {
+                    const userData = snap.data();
+                    if(userData.web_password === pass) {
+                        localStorage.setItem('tbot_uid', uid);
+                        localStorage.setItem('tbot_pass', pass);
+                        await updateDoc(doc(db, "users", uid), {
+                            last_web_login: new Date().toISOString()
+                        });
+                        showApp(uid);
+                    } else {
+                        showError("ভুল পাসওয়ার্ড");
+                        btn.innerText = "লগইন করুন";
+                        btn.disabled = false;
+                    }
+                } else {
+                    showError("ইউজার আইডি পাওয়া যায়নি");
+                    btn.innerText = "লগইন করুন";
+                    btn.disabled = false;
+                }
+            } catch(e) { 
+                console.error("Login error:", e);
+                showError("নেটওয়ার্ক এরর");
+                btn.innerText = "লগইন করুন";
+                btn.disabled = false;
+            }
+        };
+
+        function showError(msg) {
+            const el = document.getElementById('login-error');
+            el.innerText = msg; el.classList.remove('hidden');
+            setTimeout(() => el.classList.add('hidden'), 5000);
+        }
+
+        function showApp(uid) {
+            document.getElementById('login-screen').classList.add('hidden');
+            document.getElementById('app-screen').classList.remove('hidden');
+            
+            onSnapshot(doc(db, "users", uid), (doc) => {
+                if(doc.exists()) {
+                    currentUser = doc.data();
+                    updateUI(currentUser);
+                    
+                    if(currentUser.is_admin) {
+                        document.getElementById('btn-admin-panel').classList.remove('hidden');
+                        setupAdminListener();
+                        setupAdminWithdrawalListener();
+                    }
+                }
+            });
+            loadHistory(uid);
+            document.getElementById('ref-link').value = `https://t.me/ReviewWorkIT_bot?start=${uid}`;
+        }
+
+        function updateUI(user) {
+            document.getElementById('user-name').innerText = user.name;
+            document.getElementById('user-id-disp').innerText = user.id;
+            document.getElementById('user-balance').innerText = user.balance.toFixed(2);
+            document.getElementById('wd-avail-bal').innerText = user.balance.toFixed(2);
+            document.getElementById('p-name').innerText = user.name;
+            document.getElementById('p-join').innerText = new Date(user.joined_at.seconds * 1000).toLocaleDateString();
+            document.getElementById('p-total').innerText = user.total_tasks || 0;
+            document.getElementById('p-balance').innerText = `৳${user.balance.toFixed(2)}`;
+            document.getElementById('p-password').innerText = user.web_password || "••••••";
+        }
+
+        window.showPassword = function() {
+            if(currentUser && currentUser.web_password) {
+                document.getElementById('p-password').innerText = currentUser.web_password;
+                setTimeout(() => {
+                    document.getElementById('p-password').innerText = "••••••";
+                }, 3000);
+            }
+        };
+
+        window.copyUserId = function() {
+            if(currentUser) {
+                navigator.clipboard.writeText(currentUser.id);
+                alert("User ID copied!");
+            }
+        };
+
+        // --- TASK & LIMIT SYSTEM ---
+        async function loadTaskCountsAndSetup() {
+            const sel = document.getElementById('task-app-select');
+            if(!configData?.monitored_apps) return;
+            
+            sel.innerHTML = "<option>Calculating Limits...</option>";
+
+            const apps = configData.monitored_apps;
+            sel.innerHTML = "";
+
+            for(const app of apps) {
+                const q = query(collection(db, "tasks"), where("app_id", "==", app.id), where("status", "in", ["pending", "approved"]));
+                const snap = await getDocs(q);
+                const count = snap.size;
+                const limit = app.limit || 1000;
+                
+                const opt = document.createElement('option');
+                opt.value = app.id;
+                
+                if(count >= limit) {
+                    opt.text = `⛔ ${app.name} (Filled ${count}/${limit})`;
+                    opt.disabled = true;
+                } else {
+                    opt.text = `📱 ${app.name} (${count}/${limit}) - ৳${configData.task_price}`;
+                }
+                sel.appendChild(opt);
+            }
+        }
+
+        window.submitTask = async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('btn-submit-task');
+            btn.disabled = true; btn.innerHTML = "Uploading...";
+
+            try {
+                const file = document.getElementById('task-file').files[0];
+                const formData = new FormData(); formData.append("image", file);
+                
+                const res = await fetch(`https://api.imgbb.com/1/upload?key=${IMGBB_KEY}`, { method: "POST", body: formData });
+                const data = await res.json();
+                if(!data.success) throw new Error("Image Upload Failed");
+
+                await addDoc(collection(db, "tasks"), {
+                    user_id: currentUser.id,
+                    app_id: document.getElementById('task-app-select').value,
+                    review_name: document.getElementById('task-rname').value,
+                    email: document.getElementById('task-email').value,
+                    device: document.getElementById('task-device').value,
+                    screenshot: data.data.url,
+                    status: "pending",
+                    submitted_at: Timestamp.now(),
+                    price: configData.task_price || 20,
+                    source: "web"
+                });
+
+                alert("✅ Task Submitted!");
+                e.target.reset(); 
+                navTo('view-home');
+            } catch(err) { 
+                alert(err.message); 
+            }
+            finally { 
+                btn.disabled = false; 
+                btn.innerText = "Submit Task"; 
+            }
+        };
+
+        // --- WITHDRAWAL SYSTEM ---
+        window.requestWithdraw = async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('btn-wd');
+            btn.disabled = true; btn.innerHTML = "Processing...";
+
+            try {
+                const amount = parseFloat(document.getElementById('wd-amount').value);
+                const method = document.getElementById('wd-method').value;
+                const number = document.getElementById('wd-number').value;
+
+                if(amount < configData.min_withdraw) {
+                    alert(`Minimum withdrawal is ৳${configData.min_withdraw}`);
+                    btn.disabled = false; btn.innerText = "Withdraw";
+                    return;
+                }
+
+                if(amount > currentUser.balance) {
+                    alert("Insufficient balance");
+                    btn.disabled = false; btn.innerText = "Withdraw";
+                    return;
+                }
+
+                await runTransaction(db, async (txn) => {
+                    const userRef = doc(db, "users", currentUser.id);
+                    const userDoc = await txn.get(userRef);
+                    
+                    if(userDoc.data().balance < amount) {
+                        throw new Error("Insufficient balance");
+                    }
+                    
+                    txn.update(userRef, { balance: firestore.Increment(-amount) });
+                });
+
+                await addDoc(collection(db, "withdrawals"), {
+                    user_id: currentUser.id,
+                    user_name: currentUser.name,
+                    amount: amount,
+                    method: method,
+                    number: number,
+                    status: "pending",
+                    time: Timestamp.now()
+                });
+
+                alert("✅ Withdrawal request submitted!");
+                e.target.reset();
+                navTo('view-home');
+            } catch(err) {
+                alert("Error: " + err.message);
+            } finally {
+                btn.disabled = false; 
+                btn.innerText = "Withdraw";
+            }
+        };
+
+        // --- ADMIN SYSTEM ---
+        function setupAdminListener() {
+            const list = document.getElementById('admin-task-list');
+            const q = query(collection(db, "tasks"), where("status", "==", "pending"), orderBy("submitted_at", "desc"));
+            
+            onSnapshot(q, (snap) => {
+                list.innerHTML = "";
+                if(snap.empty) { 
+                    list.innerHTML = "<div class='text-center text-gray-500'>No Pending Tasks</div>"; 
+                    return; 
+                }
+
+                snap.forEach(docSnap => {
+                    const t = docSnap.data();
+                    const tid = docSnap.id;
+                    
+                    const div = document.createElement('div');
+                    div.className = "bg-slate-900 p-3 rounded-lg border border-slate-700 text-sm";
+                    div.innerHTML = `
+                        <div class="flex justify-between mb-2">
+                            <span class="font-bold text-blue-400">${t.review_name}</span>
+                            <span class="text-xs text-gray-400">${t.user_id}</span>
+                        </div>
+                        <div class="mb-2 text-xs text-gray-300">
+                            <p>App ID: ${t.app_id}</p>
+                            <a href="${t.screenshot}" target="_blank" class="text-blue-500 underline">View Screenshot</a>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button onclick="adminTaskAction('${tid}', '${t.user_id}', ${t.price}, 'approve')" class="bg-green-600/20 text-green-500 py-1 rounded border border-green-500/30 hover:bg-green-600/30">Approve</button>
+                            <button onclick="adminTaskAction('${tid}', '${t.user_id}', 0, 'reject')" class="bg-red-600/20 text-red-500 py-1 rounded border border-red-500/30 hover:bg-red-600/30">Reject</button>
+                        </div>
+                    `;
+                    list.appendChild(div);
+                });
+            });
+        }
+
+        function setupAdminWithdrawalListener() {
+            const list = document.getElementById('admin-withdrawal-list');
+            const q = query(collection(db, "withdrawals"), where("status", "==", "pending"), orderBy("time", "desc"));
+            
+            onSnapshot(q, (snap) => {
+                list.innerHTML = "";
+                if(snap.empty) { 
+                    list.innerHTML = "<div class='text-center text-gray-500'>No Pending Withdrawals</div>"; 
+                    return; 
+                }
+
+                snap.forEach(docSnap => {
+                    const w = docSnap.data();
+                    const wid = docSnap.id;
+                    
+                    const div = document.createElement('div');
+                    div.className = "bg-slate-900 p-3 rounded-lg border border-slate-700 text-sm";
+                    div.innerHTML = `
+                        <div class="flex justify-between mb-2">
+                            <span class="font-bold text-emerald-400">৳${w.amount.toFixed(2)}</span>
+                            <span class="text-xs text-gray-400">${w.user_id}</span>
+                        </div>
+                        <div class="mb-2 text-xs text-gray-300">
+                            <p>${w.method}: ${w.number}</p>
+                            <p>User: ${w.user_name}</p>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button onclick="adminWithdrawalAction('${wid}', '${w.user_id}', ${w.amount}, 'approve')" class="bg-green-600/20 text-green-500 py-1 rounded border border-green-500/30 hover:bg-green-600/30">Approve</button>
+                            <button onclick="adminWithdrawalAction('${wid}', '${w.user_id}', ${w.amount}, 'reject')" class="bg-red-600/20 text-red-500 py-1 rounded border border-red-500/30 hover:bg-red-600/30">Reject</button>
+                        </div>
+                    `;
+                    list.appendChild(div);
+                });
+            });
+        }
+
+        window.adminTaskAction = async (tid, uid, price, action) => {
+            try {
+                if(action === 'approve') {
+                    await runTransaction(db, async (txn) => {
+                        const uRef = doc(db, "users", uid);
+                        const tRef = doc(db, "tasks", tid);
+                        const uDoc = await txn.get(uRef);
+                        
+                        const newBal = (uDoc.data().balance || 0) + price;
+                        const newTot = (uDoc.data().total_tasks || 0) + 1;
+                        
+                        txn.update(uRef, { balance: newBal, total_tasks: newTot });
+                        txn.update(tRef, { status: "approved", approved_at: Timestamp.now() });
+                    });
+                    alert("Task approved!");
+                } else {
+                    await updateDoc(doc(db, "tasks", tid), { status: "rejected" });
+                    alert("Task rejected!");
+                }
+                navTo('view-admin');
+            } catch(e) { 
+                alert("Error: " + e); 
+            }
+        };
+
+        window.adminWithdrawalAction = async (wid, uid, amount, action) => {
+            try {
+                if(action === 'approve') {
+                    await updateDoc(doc(db, "withdrawals", wid), { 
+                        status: "approved", 
+                        processed_at: Timestamp.now() 
+                    });
+                    alert("Withdrawal approved!");
+                } else {
+                    await runTransaction(db, async (txn) => {
+                        const uRef = doc(db, "users", uid);
+                        const wRef = doc(db, "withdrawals", wid);
+                        
+                        txn.update(uRef, { balance: firestore.Increment(amount) });
+                        txn.update(wRef, { 
+                            status: "rejected", 
+                            processed_at: Timestamp.now() 
+                        });
+                    });
+                    alert("Withdrawal rejected and refunded!");
+                }
+                navTo('view-admin');
+            } catch(e) { 
+                alert("Error: " + e); 
+            }
+        };
+
+        // --- UTILS ---
+        window.navTo = (id) => {
+            document.querySelectorAll('.view-section').forEach(el => el.classList.add('hidden'));
+            document.getElementById(id).classList.remove('hidden');
+            document.querySelectorAll('.bottom-nav-item').forEach(el => {
+                el.classList.remove('active', 'text-blue-500'); 
+                el.classList.add('text-gray-400');
+            });
+            
+            const activeBtn = Array.from(document.querySelectorAll('.bottom-nav-item')).find(btn => {
+                return btn.onclick && btn.onclick.toString().includes(id);
+            });
+            
+            if(activeBtn) {
+                activeBtn.classList.remove('text-gray-400');
+                activeBtn.classList.add('active', 'text-blue-500');
+            }
+        };
+        
+        window.logout = () => { 
+            localStorage.clear(); 
+            location.reload(); 
+        };
+        
+        window.copyRef = () => { 
+            navigator.clipboard.writeText(document.getElementById('ref-link').value); 
+            alert("Copied!"); 
+        };
+        
+        function loadHistory(uid) {
+            const list = document.getElementById('home-history-list');
+            onSnapshot(query(collection(db, "tasks"), where("user_id", "==", uid), orderBy("submitted_at", "desc"), limit(5)), (snap) => {
+                list.innerHTML = "";
+                if(snap.empty) { 
+                    list.innerHTML = "<div class='text-center text-xs text-gray-500'>No Data</div>"; 
+                    return; 
+                }
+                snap.forEach(d => {
+                    const t = d.data();
+                    let color = t.status === 'approved' ? 'text-green-500' : t.status === 'rejected' ? 'text-red-500' : 'text-yellow-500';
+                    list.innerHTML += `
+                        <div class="bg-slate-800 border border-slate-700/50 p-3 rounded-xl flex justify-between items-center">
+                            <div>
+                                <span class="font-bold text-sm text-white">${t.review_name}</span>
+                                <p class="text-xs text-gray-400">৳${t.price || 0}</p>
+                            </div>
+                            <span class="text-xs font-bold uppercase ${color}">${t.status}</span>
+                        </div>`;
+                });
+            });
+        }
+
+        init();
+    </script>
+</body>
+</html>
